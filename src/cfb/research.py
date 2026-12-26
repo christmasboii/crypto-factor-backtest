@@ -40,10 +40,11 @@ def compute_signals(p: Panel, mask: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 def backtest(score: pd.DataFrame, p: Panel, mask: pd.DataFrame, start: str, end: str, hold: int = 1,
-             costs: Costs | None = None, capital: float = CAPITAL, **portfolio) -> Result:
+             costs: Costs | None = None, capital: float = CAPITAL, delay: int = 0, **portfolio) -> Result:
     """The first position is decided at the close before `start`, so the first return is on `start`.
     The position is the average of the last `hold` daily targets."""
     targets = build_targets(score, mask, p, **portfolio).rolling(hold, min_periods=1).mean()
+    targets = targets.shift(delay).fillna(0.0)
     first = pd.Timestamp(start) - pd.Timedelta(days=1)
     return run(targets.loc[first:end], p, costs or Costs(half_spread_bps=half_spread(p)), capital=capital)
 
@@ -108,7 +109,12 @@ def develop(root: str = "data", out: str = "results") -> None:
             win = ml.loc[ml.sharpe.idxmax()]
         cfg = {"model": win["name"], "hold": int(win.hold), "signals": chosen}
         Path("config.json").write_text(json.dumps(cfg, indent=2) + "\n")
-        print(cfg)
+        r = pd.Series(curves[f"{cfg['model']}_{cfg['hold']}"])
+        luck = {"sharpe": stats.sharpe(r), "sharpe_interval": stats.block_bootstrap(r),
+                "deflated_sharpe_net_trials": stats.deflated_sharpe(r, trials.sharpe.to_numpy()),
+                "deflated_sharpe_gross_trials": stats.deflated_sharpe(r, trials.gross_sharpe.to_numpy())}
+        Path(f"{out}/development.json").write_text(json.dumps(luck, indent=1, default=float) + "\n")
+        print(cfg, luck)
 
 
 def market_returns(p: Panel, mask: pd.DataFrame) -> pd.DataFrame:
@@ -129,6 +135,9 @@ def legs(res: Result, p: Panel, start: str) -> dict:
 
 def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, end: str = TEST_END, tag: str = "test") -> dict:
     """Run the locked configuration once, with the pre-declared robustness checks."""
+    path = Path(f"{out}/{tag}.json")
+    if path.exists():
+        raise SystemExit(f"{path} exists: the test period is run once. Delete it only to reproduce the same result.")
     cfg = json.loads(Path("config.json").read_text())
     p = load_panel(root, end=end)
     mask = universe(p)
@@ -141,12 +150,11 @@ def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, 
 
     base = go()
     d = daily(base, start)
-    trials = pd.read_csv(f"{out}/trials.csv")
     mk = market_returns(p, mask).loc[start:end]
     report = {
         "config": cfg, "start": start, "end": end, "headline": describe(base, start),
         "sharpe_interval": stats.block_bootstrap(d.ret), "mean_return_interval": stats.block_bootstrap(d.ret, lambda x: x.mean() * 365),
-        "probabilistic_sharpe": stats.probabilistic_sharpe(d.ret), "deflated_sharpe": stats.deflated_sharpe(d.ret, trials.sharpe.to_numpy()),
+        "probabilistic_sharpe": stats.probabilistic_sharpe(d.ret),
         "alpha": stats.newey_west_alpha(d.ret, mk), "legs": legs(base, p, start),
         "by_year": {str(y): describe(Result(g, None, None, None, None), start) for y, g in d.groupby(d.index.year)},
         "market": {c: stats.summary(mk[c]) for c in mk},
@@ -155,6 +163,8 @@ def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, 
         "blocked": int(base.blocked.sum()) if hasattr(base.blocked, "sum") else base.blocked, "exit_cost": base.exit_cost,
     }
     curves = {"locked": d.ret, **{c: mk[c] for c in mk}}
+    path.write_text(json.dumps(report, indent=1, default=float) + "\n")
+    d.round(7).to_csv(f"{out}/{tag}_daily.csv")
 
     rivals = {"equal": score_for("equal", cfg["signals"], sigs, p, mask), "ridge": score_for("ridge", cfg["signals"], sigs, p, mask),
               "gbm": score_for("gbm", cfg["signals"], sigs, p, mask)}
@@ -166,7 +176,7 @@ def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, 
         "impact x2": go(costs=Costs(half_spread_bps=spread, impact_coef=2.0)),
         "impact x0.5": go(costs=Costs(half_spread_bps=spread, impact_coef=0.5)),
         "maker fee 2 bps": go(costs=Costs(half_spread_bps=spread, fee_bps=2.0)),
-        "one more day of delay": go(score.shift(1), mask.shift(1, fill_value=False) & mask),
+        "one more day of delay": go(delay=1),
     }
     variants |= {f"capital {c / 1e6:g}m": go(capital=c) for c in (1e5, 1e7, 5e7)}
     for n in (30, 100):
@@ -175,7 +185,6 @@ def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, 
         variants[f"top {n} contracts"] = go(score_for(cfg["model"], cfg["signals"], sg_n, p, m), m)
     report["variants"] = {k: describe(v, start) for k, v in variants.items()}
 
-    Path(f"{out}/{tag}.json").write_text(json.dumps(report, indent=1, default=float) + "\n")
+    path.write_text(json.dumps(report, indent=1, default=float) + "\n")
     pd.DataFrame(curves).round(7).to_csv(f"{out}/{tag}_returns.csv")
-    d.round(7).to_csv(f"{out}/{tag}_daily.csv")
     return report

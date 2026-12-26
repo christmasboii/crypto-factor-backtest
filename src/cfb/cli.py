@@ -17,7 +17,7 @@ def main() -> None:
     elif a.command == "test":
         from .research import evaluate
         r = evaluate(a.data)
-        print({k: r[k] for k in ("headline", "sharpe_interval", "deflated_sharpe")})
+        print({k: r[k] for k in ("headline", "sharpe_interval", "probabilistic_sharpe")})
     else:
         from .figures import draw
         draw()
