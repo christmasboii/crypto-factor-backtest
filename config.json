@@ -1,0 +1,10 @@
+{
+  "model": "gbm",
+  "hold": 14,
+  "signals": [
+    "residual_momentum_28",
+    "reversal_1",
+    "carry_3",
+    "low_vol_60"
+  ]
+}

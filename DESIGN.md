@@ -103,3 +103,11 @@ The plan had a flaw: it judged each signal alone at daily rebalancing, where cos
 
 All 23 trials (14 + 9) count in the deflated Sharpe ratio. The equal-weight screen uses the whole development period, so its development result is
 in-sample; only the test period is a fair measure.
+
+## Test plan (written after `config.json` was chosen, before the test period was run)
+
+- **Headline:** the locked configuration, 2024-01-01 to 2026-11-30, 1 million USDT, base costs. Models keep refitting monthly on past data only.
+- **Success** means a net Sharpe ratio whose 95% bootstrap interval excludes zero. Anything else is reported as "not shown to work".
+- **Also reported, not selected from:** equal weight and ridge at the same holding period; each calendar year; long and short legs; exposure to Bitcoin
+  and to the equal-weight market (Newey-West alpha); before-cost result; costs with double the spread, double and half the impact, and maker fees;
+  capital from 100 thousand to 50 million; one extra day of delay; portfolios of 30 and 100 contracts.

@@ -109,3 +109,73 @@ def develop(root: str = "data", out: str = "results") -> None:
         cfg = {"model": win["name"], "hold": int(win.hold), "signals": chosen}
         Path("config.json").write_text(json.dumps(cfg, indent=2) + "\n")
         print(cfg)
+
+
+def market_returns(p: Panel, mask: pd.DataFrame) -> pd.DataFrame:
+    r = p.close.ffill().pct_change(fill_method=None)
+    return pd.DataFrame({"btc": r["BTCUSDT"], "market": r.where(mask.shift(1, fill_value=False)).mean(axis=1)})
+
+
+def legs(res: Result, p: Panel, start: str) -> dict:
+    """Close-to-close price and funding return of the long and the short book, per year, before costs."""
+    held = res.positions.shift(1).fillna(0.0)
+    r = (p.close.ffill().pct_change(fill_method=None) - p.funding).reindex_like(held).fillna(0.0)
+    out = {}
+    for name, w in (("long", held.clip(lower=0)), ("short", held.clip(upper=0))):
+        x = (w * r).sum(axis=1).loc[start:]
+        out[name] = {"return_per_year": x.mean() * 365, "sharpe": stats.sharpe(x)}
+    return out
+
+
+def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, end: str = TEST_END, tag: str = "test") -> dict:
+    """Run the locked configuration once, with the pre-declared robustness checks."""
+    cfg = json.loads(Path("config.json").read_text())
+    p = load_panel(root, end=end)
+    mask = universe(p)
+    sigs = compute_signals(p, mask)
+    hold, spread = cfg["hold"], half_spread(p)
+    score = score_for(cfg["model"], cfg["signals"], sigs, p, mask)
+
+    def go(s=score, m=mask, costs=None, **kw):
+        return backtest(s, p, m, start, end, hold=hold, costs=costs or Costs(half_spread_bps=spread), **kw)
+
+    base = go()
+    d = daily(base, start)
+    trials = pd.read_csv(f"{out}/trials.csv")
+    mk = market_returns(p, mask).loc[start:end]
+    report = {
+        "config": cfg, "start": start, "end": end, "headline": describe(base, start),
+        "sharpe_interval": stats.block_bootstrap(d.ret), "mean_return_interval": stats.block_bootstrap(d.ret, lambda x: x.mean() * 365),
+        "probabilistic_sharpe": stats.probabilistic_sharpe(d.ret), "deflated_sharpe": stats.deflated_sharpe(d.ret, trials.sharpe.to_numpy()),
+        "alpha": stats.newey_west_alpha(d.ret, mk), "legs": legs(base, p, start),
+        "by_year": {str(y): describe(Result(g, None, None, None, None), start) for y, g in d.groupby(d.index.year)},
+        "market": {c: stats.summary(mk[c]) for c in mk},
+        "ic_1d": stats.information_coefficient(score, p, mask, 1).loc[start:].mean(),
+        "ic_14d": stats.information_coefficient(score, p, mask, 14).loc[start:].mean(),
+        "blocked": int(base.blocked.sum()) if hasattr(base.blocked, "sum") else base.blocked, "exit_cost": base.exit_cost,
+    }
+    curves = {"locked": d.ret, **{c: mk[c] for c in mk}}
+
+    rivals = {"equal": score_for("equal", cfg["signals"], sigs, p, mask), "ridge": score_for("ridge", cfg["signals"], sigs, p, mask),
+              "gbm": score_for("gbm", cfg["signals"], sigs, p, mask)}
+    variants = {f"model: {k}": go(s) for k, s in rivals.items() if k != cfg["model"]}
+    for k in list(variants):
+        curves[k.split(": ")[1]] = daily(variants[k], start).ret
+    variants |= {
+        "spread x2": go(costs=Costs(half_spread_bps=spread * 2)),
+        "impact x2": go(costs=Costs(half_spread_bps=spread, impact_coef=2.0)),
+        "impact x0.5": go(costs=Costs(half_spread_bps=spread, impact_coef=0.5)),
+        "maker fee 2 bps": go(costs=Costs(half_spread_bps=spread, fee_bps=2.0)),
+        "one more day of delay": go(score.shift(1), mask.shift(1, fill_value=False) & mask),
+    }
+    variants |= {f"capital {c / 1e6:g}m": go(capital=c) for c in (1e5, 1e7, 5e7)}
+    for n in (30, 100):
+        m = universe(p, n=n)
+        sg_n = compute_signals(p, m)
+        variants[f"top {n} contracts"] = go(score_for(cfg["model"], cfg["signals"], sg_n, p, m), m)
+    report["variants"] = {k: describe(v, start) for k, v in variants.items()}
+
+    Path(f"{out}/{tag}.json").write_text(json.dumps(report, indent=1, default=float) + "\n")
+    pd.DataFrame(curves).round(7).to_csv(f"{out}/{tag}_returns.csv")
+    d.round(7).to_csv(f"{out}/{tag}_daily.csv")
+    return report
