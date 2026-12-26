@@ -1,0 +1,75 @@
+# Design
+
+Question: does a market-neutral long-short portfolio of crypto perpetual futures, built from a few well-known signals,
+make money after fees, slippage and funding, on data not used to design it?
+
+## Periods (fixed before any result was computed)
+
+- Warm-up: 2020-01-01 to 2020-06-30. Development: 2020-07-01 to 2023-12-31. Test: 2024-01-01 to 2026-11-30.
+- All choices (signals, combination, rebalancing) are made on development data. They are committed in `config.json`,
+  then the test period is run once. Whatever comes out is reported.
+- Every configuration evaluated in development is logged in `results/trials.csv` and counted in the deflated Sharpe ratio.
+
+## Timing convention
+
+A row labelled D is the UTC day [D 00:00, D+1 00:00). Information in row D is known at the close of D.
+`target.loc[D]` uses rows <= D only. It is traded during D+1 at that day's VWAP (quote volume / base volume).
+Funding stamped at time T belongs to the day containing the instant just before T (after rounding T to the nearest
+hour), so day D holds the stamps at D 08:00, D 16:00 and D+1 00:00.
+
+## Modules (`src/cfb/`)
+
+`data.py` (worker A)
+- `download(root="data")`: from the official bucket https://s3-ap-northeast-1.amazonaws.com/data.binance.vision ,
+  monthly files `data/futures/um/monthly/klines/{SYM}/1d/` and `.../fundingRate/{SYM}/`, 2020-01 to 2026-11, for EVERY
+  symbol ending in USDT found by listing the bucket, delisted ones included. SHA-256 checked. Resumable, parallel.
+- `load_panel(root="data", start=None, end=None) -> Panel`; dataclass of wide float DataFrames, daily tz-naive index without
+  gaps, sorted columns = symbols: `open, high, low, close, vwap, quote_volume, funding`. NaN where the contract did not
+  trade. `funding` = sum of rates paid that day (0 where traded but no stamp; report how often). `Panel.slice(end)`.
+  Cached as parquet, written atomically.
+- `EXCLUDED`: stablecoins, index contracts, and contracts on stocks, metals or other non-crypto assets, with reasons.
+- `universe(panel, n=50, min_history=90, adv_window=30) -> bool DataFrame`: top n by trailing median quote volume, with at least
+  min_history days of data, traded on day D. Point in time.
+- `quality_report(panel) -> dict` for `results/data_quality.json`: counts, delisted, gaps, relisted or rescaled contracts
+  (a symbol whose prices jump because it was suspended, renamed or redenominated must be found and handled), duplicated rows,
+  VWAP outside [low, high].
+
+`signals.py` (worker B). Each takes a Panel, returns a wide DataFrame, higher = expected to do better, rows use data <= D.
+- `momentum(p, lookback, skip=0)`, `reversal(p, lookback)`, `carry(p, lookback)` = minus mean funding,
+  `low_vol(p, lookback)`, `residual_momentum(p, lookback, beta_window=60)` (beta to the equal-weight universe return removed),
+  `volume_trend(p, short, long)` = minus log ratio of short to long average quote volume.
+- `rank_normalise(x, mask) -> DataFrame`: cross-sectional rank within the universe, mapped to [-1, 1], mean 0, NaN outside.
+- `combine(list_of_ranked, weights=None)`.
+- `walk_forward_ml(p, features: dict, mask, model="ridge"|"gbm", horizon=5, refit="MS", min_train_days=365, start=None)`: scores from a model
+  refitted monthly on past data only. Label = forward return over `horizon` days starting with the day after the trading day, demeaned
+  across the universe. A training row is used only if its label ended on or before the refit date.
+
+`portfolio.py` (worker B)
+- `build_targets(score, mask, panel, vol_window=30, gross=1.0, max_weight=0.10, beta_neutral=True, vol_target=0.10, rebalance_every=1, band=0.0)`
+  -> weights as a fraction of NAV. Weight proportional to score / volatility; net zero dollars and zero beta to the equal-weight
+  universe return; capped; then scaled so the trailing-covariance forecast of annual volatility equals `vol_target`, with gross exposure at most
+  `max_gross=3.0`. 365 days a year. `rebalance_every=k`: hold the target between rebalances. NaN-free output; 0 outside the universe.
+
+`engine.py` (worker C)
+- `Costs(fee_bps=5.0, half_spread_bps=<per-symbol DataFrame or float>, impact_coef=1.0)`; slippage in return units =
+  half spread + impact_coef * daily vol * sqrt(trade value / trailing 30-day median daily volume), volumes and vol as of D-1.
+- `run(targets, panel, costs, capital=1e6, band=0.0) -> Result`. Works in units and cash, not return shortcuts. On day d: old units earn
+  vwap_d - close_{d-1}; order size in units = targets.loc[d-1] * NAV_{d-1} / close_{d-1}; trade at vwap_d; new units earn close_d - vwap_d;
+  funding paid = mean(old, new units) * vwap_d * funding_d (longs pay when positive). If the contract did not trade on d, no trade, no
+  P&L. If a contract has permanently stopped (no later rows in the whole panel), positions are closed at its last close with costs on the first day it is missing;
+  that is the only use of later data and must be commented. `band`: skip a trade when |target - current weight| < band * |target| unless target is 0
+  or changes sign.
+- `Result`: daily DataFrame `nav, ret, price, funding, fees, slippage, turnover, gross, net` (components as fractions of prior-day NAV, summing to `ret`),
+  and `positions`, `trades` weights. Identity ret = price + funding - fees - slippage tested.
+
+`stats.py` (worker C)
+- `summary(ret)`: annual return, vol, Sharpe (365), max drawdown, longest drawdown days, skew, kurtosis, hit rate.
+- `block_bootstrap(ret, stat, block=20, n=5000, seed=0)` stationary bootstrap interval; `paired_bootstrap` for the difference of two series.
+- `probabilistic_sharpe`, `deflated_sharpe(ret, trial_sharpes)` (Bailey and Lopez de Prado 2014), checked by hand against the formula.
+- `newey_west_alpha(ret, factors, lags=10)`; `information_coefficient(score, panel, mask, horizon)`.
+
+`cli.py` (coordinator): `download`, `develop`, `test`, `figures`.
+
+Style: short, plain, typed NumPy/pandas. No frameworks. Each module well under 300 lines. Comments only for the non-obvious.
+Tests use synthetic data, plant errors to check that they are caught, and include a look-ahead test: changing rows > D must not
+change signals, targets or P&L up to D.
