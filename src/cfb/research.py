@@ -66,6 +66,23 @@ def score_for(kind: str, chosen: list[str], sigs: dict, p: Panel, mask: pd.DataF
     return sg.walk_forward_ml(p, sigs, mask, model=kind)
 
 
+def choose_signals(rows: list[dict]) -> list[str]:
+    """Best variant of each family before costs, kept only if it was positive in both halves."""
+    best: dict[str, dict] = {}
+    for r in rows:
+        f = family(r["name"])
+        if f not in best or r["gross_sharpe"] > best[f]["gross_sharpe"]:
+            best[f] = r
+    return [r["name"] for r in best.values() if min(r["gross_sharpe_half1"], r["gross_sharpe_half2"]) > 0]
+
+
+def choose_model(combined: pd.DataFrame, hurdle: float = 0.2) -> pd.Series:
+    """Best Sharpe after costs, but a learned model must beat equal weight by `hurdle`."""
+    equal, learned = combined[combined["name"] == "equal"], combined[combined["name"] != "equal"]
+    best_equal, best_learned = equal.loc[equal.sharpe.idxmax()], learned.loc[learned.sharpe.idxmax()]
+    return best_learned if best_learned.sharpe >= best_equal.sharpe + hurdle else best_equal
+
+
 def develop(root: str = "data", out: str = "results") -> None:
     p = load_panel(root, end=DEV_END)
     mask = universe(p)
@@ -82,12 +99,7 @@ def develop(root: str = "data", out: str = "results") -> None:
                      "gross_sharpe_half2": stats.sharpe(before[DEV_MID:]), "ic_1d": ic.mean()})
         curves[name] = d.ret
 
-    best = {}
-    for r in rows:
-        f = family(r["name"])
-        if f not in best or r["gross_sharpe"] > best[f]["gross_sharpe"]:
-            best[f] = r
-    chosen = [r["name"] for r in best.values() if min(r["gross_sharpe_half1"], r["gross_sharpe_half2"]) > 0]
+    chosen = choose_signals(rows)
 
     if chosen:
         for kind in ("equal", "ridge", "gbm"):
@@ -102,11 +114,7 @@ def develop(root: str = "data", out: str = "results") -> None:
     trials.round(4).to_csv(f"{out}/trials.csv", index=False)
     pd.DataFrame(curves).round(7).to_csv(f"{out}/dev_returns.csv")
     if chosen:
-        c = trials[trials.stage == "combined"]
-        eq, ml = c[c["name"] == "equal"], c[c["name"] != "equal"]
-        win = eq.loc[eq.sharpe.idxmax()]
-        if ml.sharpe.max() >= win.sharpe + 0.2:
-            win = ml.loc[ml.sharpe.idxmax()]
+        win = choose_model(trials[trials.stage == "combined"])
         cfg = {"model": win["name"], "hold": int(win.hold), "signals": chosen}
         Path("config.json").write_text(json.dumps(cfg, indent=2) + "\n")
         r = pd.Series(curves[f"{cfg['model']}_{cfg['hold']}"])
@@ -162,7 +170,7 @@ def evaluate(root: str = "data", out: str = "results", start: str = TEST_START, 
         "ic_14d": stats.information_coefficient(score, p, mask, 14).loc[start:].mean(),
         "blocked": int(base.blocked.sum()) if hasattr(base.blocked, "sum") else base.blocked, "exit_cost": base.exit_cost,
     }
-    curves = {"locked": d.ret, **{c: mk[c] for c in mk}}
+    curves = {"locked": d.ret}
     path.write_text(json.dumps(report, indent=1, default=float) + "\n")
     d.round(7).to_csv(f"{out}/{tag}_daily.csv")
 

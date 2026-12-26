@@ -11,20 +11,20 @@ funding charged on every trade. All choices were made on data up to 2023. The st
 | Volatility a year | 7.2% | 6.8% |
 | Worst fall from a peak | -6.1% | -15.0% |
 
-**Conclusion: this strategy is not shown to work.** The backtest looked good because the best of many versions was picked, not because
-the edge was real. The value here is a test strict enough to reveal that before any money was at risk.
+**Conclusion: this strategy is not shown to work.** The good development result may have come from picking the best of 23 versions, from a market
+that changed, or both; this data cannot separate them. What the project shows is a test strict enough to reveal the problem before any money was at risk.
 
 ![Return after costs](figures/equity.png)
 
 ## How the test was kept honest
 
 - **Plan first.** Periods, signals, costs and selection rules were written in [DESIGN.md](DESIGN.md) before each run, and the git history shows the order.
-- **Every attempt is counted.** The first round of 14 signals at daily trading selected nothing, because costs of 9 to 27% a year ate most
-  signals. A second, pre-written round traded slowly. All 23 versions are in [trials.csv](results/trials.csv).
+- **Every attempt is counted.** The first round of 14 signals at daily trading selected nothing, because fees and slippage of 6 to 43% a year ate
+  most signals. A second, pre-written round traded slowly. All 23 versions are in [trials.csv](results/trials.csv).
 - **Dead coins are included.** 177 of the 695 crypto contracts stopped trading, LUNA and FTT among them. Leaving them out would
   flatter any strategy.
 - **No future data in decisions.** A signal from one day's close trades at the next day's average price. Tests change future prices and check that nothing earlier moves.
-- **Checked before the test.** A separate from-scratch rewrite of the equal-weight version gave the same Sharpe to three decimals.
+- **Two sets of books.** The tests include a second, slower version of the profit accounting, written differently, that must agree with the main one.
 
 ## How it works
 
@@ -41,13 +41,15 @@ This section was written after the test. It explains the result and was not used
 ![Signals in both periods](figures/signals.png)
 
 - **Costs were not the reason.** The Sharpe ratio before fees and slippage was already -0.47, and fees and slippage took only 1.4% a year.
-- **The signals changed.** Carry, the strongest in development, fell from 1.22 to 0.31. Volume trend went from 0.60 to -1.74. Seven-day
-  momentum went the other way, from -0.11 to 1.37. A model trained on the past learned relationships that then moved.
-- **Ranking coins correctly was not enough.** Scores were still slightly right on average (14-day rank correlation 0.06). But the coins
-  ranked worst were nearly as likely as in any group to jump over 50% in two weeks (3.8%, the highest of the five groups), and that hurts a short position.
+- **Signal results shifted.** Carry, the strongest in development, fell from 1.22 to 0.31. Volume trend went from 0.60 to -1.74, and seven-day
+  momentum from -0.11 to 1.37. Each figure is uncertain by about 0.6 either way, so much of this could be chance.
+- **Ranking coins slightly right was not enough.** The 14-day rank correlation was 0.06, but the top-scored fifth returned 0.2% less than the
+  average coin over the next 14 days (0.7% more in development). Before costs, longs lost 6.9% in total and shorts 3.5%.
 - **A few days did most of the damage.** The ten worst days cost 18.0% in total, against 10.4% earned on the ten best.
 
-## Warning signs that were there in 2023
+## Warning signs in the development data
+
+Except for the deflated Sharpe ratio, these checks were run only after the test. They should have come before locking.
 
 | Check on development data | Result |
 |---|---|
@@ -99,9 +101,9 @@ cfb diagnose && cfb figures
 
 ## Limits
 
-- **Spreads before May 2023 are not measured.** They use the fitted rule with a safety margin of 1.25 to 2 times.
+- **Spreads before May 2023 are not measured.** They use the fitted rule, with a margin of 1.25 to 2 times for 2020 to 2022 and none for early 2023.
 - **Orders are assumed to fill at the day's average price,** which is optimistic on crash days.
-- **Some funding is missing** from the archive for three coins (ICP, TLM and the first BNX) and is counted as zero.
+- **Some funding is missing** from the archive mainly for three coins (ICP, TLM and the first BNX), and is counted as zero.
 - **The list of excluded contracts was made by hand** in 2026. It removes stocks, metals and stablecoins that trade on the same exchange.
 - **The volatility target was 10% but about 7% was realised,** because averaging 14 days of targets shrinks positions.
 - **Not modelled:** margin calls, exchange failure, and interest on cash.
@@ -110,5 +112,5 @@ cfb diagnose && cfb figures
 ## Data and licence
 
 Market data comes from [Binance Vision](https://data.binance.vision/) under its
-[dataset terms](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf) (CC BY-NC-SA 4.0, non-commercial). No raw data is in this repository.
+[dataset terms](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf) (CC BY-NC-SA 4.0, non-commercial). No raw data files are in this repository.
 The code is MIT licensed; `results/` and `figures/` are CC BY-NC-SA 4.0. This is a student project with no connection to Binance, and nothing here is financial advice.

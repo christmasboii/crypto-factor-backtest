@@ -29,6 +29,18 @@ def test_rule_uses_half_tick_volume_and_no_future():
     pd.testing.assert_frame_equal(h.iloc[:40], spreads.half_spread(p.slice(days[39])))
 
 
+def test_half_tick_and_moving_volume():
+    days = pd.date_range("2023-06-01", periods=60)
+    price = pd.DataFrame({"TICKY": np.where(np.arange(60) % 2, 0.500, 0.501), "FINE": 100 + np.arange(60) / 1000}, days)
+    volume = pd.DataFrame({"TICKY": 1e10, "FINE": 1e7 * 1.05 ** np.arange(60)}, days)
+    p = data.Panel(**{f: volume if f == "quote_volume" else price for f in data.FIELDS})
+    h = spreads.half_spread(p)
+    assert h["TICKY"].iloc[-1] == pytest.approx(0.5 * 0.001 / 0.5 * 1e4, rel=0.01)  # 10 bps, well above the volume rule
+    trailing = volume["FINE"].iloc[-30:].median()
+    assert h["FINE"].iloc[-1] == pytest.approx(np.exp(spreads.INTERCEPT + spreads.SLOPE * np.log(trailing)))
+    pd.testing.assert_frame_equal(h.iloc[:40], spreads.half_spread(p.slice(days[39])))
+
+
 def test_constants_match_the_saved_sample():
     sample = pd.read_csv(Path(__file__).parents[1] / "results" / "spread_sample.csv")
     intercept, slope, _ = spreads.fit_rule(sample)
