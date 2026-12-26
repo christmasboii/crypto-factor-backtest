@@ -27,3 +27,7 @@ def main() -> None:
     else:
         from .figures import draw
         draw()
+
+
+if __name__ == "__main__":
+    main()

@@ -91,7 +91,7 @@ Portfolio settings are fixed and not searched: top 50 contracts, 10% volatility 
 ## Round 1 outcome and round 2 plan (written before round 2 was run; test period still unseen)
 
 **Round 1 chose nothing.** No signal was profitable after costs in both halves of the development period. Before costs most were profitable, but trading daily
-costs 6 to 43% a year, and 2022-2023 was much weaker than 2020-2021. Kept in `results/trials_round1.csv`.
+costs 6 to 43% a year (corrected after the test; first written as 9 to 27%), and 2022-2023 was much weaker than 2020-2021. Kept in `results/trials_round1.csv`.
 
 The plan had a flaw: it judged each signal alone at daily rebalancing, where costs swamp any slow signal. Cost assumptions stay as they were. Round 2 changes:
 

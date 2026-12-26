@@ -22,7 +22,7 @@ that changed, or both; this data cannot separate them. What the project shows is
 - **Every attempt is counted.** The first round of 14 signals at daily trading selected nothing, because fees and slippage of 6 to 43% a year ate
   most signals. A second, pre-written round traded slowly. All 23 versions are in [trials.csv](results/trials.csv).
 - **Dead coins are included.** 177 of the 695 crypto contracts stopped trading, LUNA and FTT among them. Leaving them out would
-  flatter any strategy.
+  bias the result.
 - **No future data in decisions.** A signal from one day's close trades at the next day's average price. Tests change future prices and check that nothing earlier moves.
 - **Two sets of books.** The tests include a second, slower version of the profit accounting, written differently, that must agree with the main one.
 
@@ -42,7 +42,8 @@ This section was written after the test. It explains the result and was not used
 
 - **Costs were not the reason.** The Sharpe ratio before fees and slippage was already -0.47, and fees and slippage took only 1.4% a year.
 - **Signal results shifted.** Carry, the strongest in development, fell from 1.22 to 0.31. Volume trend went from 0.60 to -1.74, and seven-day
-  momentum from -0.11 to 1.37. Each figure is uncertain by about 0.6 either way, so much of this could be chance.
+  momentum from -0.11 to 1.37. Each figure has a standard error of about 0.6
+  (one over the square root of the years), so much of this could be chance.
 - **Ranking coins slightly right was not enough.** The 14-day rank correlation was 0.06, but the top-scored fifth returned 0.2% less than the
   average coin over the next 14 days (0.7% more in development). Before costs, longs lost 6.9% in total and shorts 3.5%.
 - **A few days did most of the damage.** The ten worst days cost 18.0% in total, against 10.4% earned on the ten best.
@@ -53,7 +54,7 @@ Except for the deflated Sharpe ratio, these checks were run only after the test.
 
 | Check on development data | Result |
 |---|---|
-| Deflated Sharpe ratio (chance the result is real, given 23 attempts) | 0.04 to 0.62, depending on how the attempts are measured; 0.95 is the usual bar |
+| Deflated Sharpe ratio (confidence that the true Sharpe beats the best expected by luck from 23 attempts) | 0.04 to 0.62, depending on how the attempts are measured; 0.95 is the usual bar |
 | Training data starting March 2021 instead of January 2021 | Sharpe falls from 1.61 to 0.28 |
 | Predicting 1, 3, 5, 10 or 14 days ahead | 1.00, 1.20, **1.72**, 1.59, 1.01: the version used was the peak |
 | Trading 30 or 100 coins instead of 50 | 0.71 and 0.63 |

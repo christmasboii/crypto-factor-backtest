@@ -10,7 +10,10 @@ from cfb import signals as sg
 from cfb.data import universe
 from cfb.engine import Costs
 from cfb.portfolio import build_targets
-from cfb.research import backtest, choose_model, choose_signals
+from cfb import stats
+from cfb.engine import Result
+from cfb.research import backtest, choose_model, choose_signals, describe, legs, market_returns
+from cfb.spreads import half_spread
 
 COSTS = Costs(half_spread_bps=2.0)
 
@@ -77,3 +80,43 @@ def test_learned_model_must_clear_the_hurdle():
     assert choose_model(t)["name"] == "equal" and choose_model(t).hold == 14
     t.loc[3, "sharpe"] = 0.91
     assert choose_model(t)["name"] == "gbm"
+
+
+def test_default_costs_include_the_spread_rule(setup):
+    p, mask, score = setup
+    days = p.close.index
+    default = backtest(score, p, mask, days[150], days[-1])
+    explicit = backtest(score, p, mask, days[150], days[-1], costs=Costs(half_spread_bps=half_spread(p)))
+    free = backtest(score, p, mask, days[150], days[-1], costs=Costs(half_spread_bps=0.0))
+    pd.testing.assert_frame_equal(default.daily, explicit.daily)
+    assert default.daily.slippage.sum() > free.daily.slippage.sum()
+
+
+def test_before_cost_sharpe_includes_funding():
+    d = pd.DataFrame({"price": [0.01, -0.01, 0.02], "funding": [0.002, 0.004, -0.001], "fees": 0.001, "slippage": 0.001, "turnover": 0.1,
+                      "gross": 1.0, "net": 0.0}, pd.date_range("2023-01-01", periods=3))
+    d["ret"] = d.price + d.funding - d.fees - d.slippage
+    out = describe(Result(d, None, None, None, None), "2023-01-01")
+    assert out["gross_sharpe"] == pytest.approx(stats.sharpe(pd.Series([0.012, -0.006, 0.019])))
+
+
+def two_contracts():
+    p = make_panel(4, 2, seed=0, late=0, delist=0)
+    days = p.close.index
+    close = pd.DataFrame({"A": [100.0, 110, 110, 121], "BTCUSDT": [100.0, 100, 50, 50]}, days)
+    zero = close * 0
+    return type(p)(**{f.name: zero if f.name == "funding" else close for f in dataclasses.fields(p)}), days
+
+
+def test_legs_use_the_position_held_overnight():
+    p, days = two_contracts()
+    positions = pd.DataFrame({"A": [0.5, 0.0, 0.5, 0.0], "BTCUSDT": [0.0, -0.5, 0.0, 0.0]}, days)
+    out = legs(Result(None, positions, None, None, None), p, days[1])
+    assert out["long"]["return_per_year"] == pytest.approx((0.05 + 0 + 0.05) / 3 * 365)
+    assert out["short"]["return_per_year"] == pytest.approx(0.25 / 3 * 365)
+
+
+def test_market_return_uses_the_previous_days_universe():
+    p, days = two_contracts()
+    mask = pd.DataFrame({"A": True, "BTCUSDT": [False, False, True, True]}, days)
+    np.testing.assert_allclose(market_returns(p, mask).market.iloc[1:], [0.10, 0.0, 0.05], atol=1e-12)  # not -0.25 on day 2

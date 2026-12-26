@@ -45,3 +45,12 @@ def test_constants_match_the_saved_sample():
     sample = pd.read_csv(Path(__file__).parents[1] / "results" / "spread_sample.csv")
     intercept, slope, _ = spreads.fit_rule(sample)
     assert (intercept, slope) == (pytest.approx(spreads.INTERCEPT, abs=1e-3), pytest.approx(spreads.SLOPE, abs=1e-4))
+
+
+def test_margin_for_years_before_the_measured_sample():
+    days = pd.date_range("2020-01-01", "2023-12-31")
+    price = pd.DataFrame({"FINE": 100 + np.arange(len(days)) / 1000}, days)
+    p = data.Panel(**{f: price * 0 + 1e7 if f == "quote_volume" else price for f in data.FIELDS})
+    h = spreads.half_spread(p)["FINE"]
+    base = h["2023-06-01"]
+    assert [h[f"{y}-06-01"] / base for y in (2020, 2021, 2022)] == pytest.approx([2.0, 1.5, 1.25])
