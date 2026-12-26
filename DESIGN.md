@@ -87,3 +87,19 @@ Portfolio settings are fixed and not searched: top 50 contracts, 10% volatility 
    2021-07-01 because the ML models need a year of training. The best net Sharpe wins, but an ML model must beat the best equal-weight version
    by at least 0.2 to be chosen.
 4. Commit `config.json`, then run the test period once.
+
+## Round 1 outcome and round 2 plan (written before round 2 was run; test period still unseen)
+
+**Round 1 chose nothing.** No signal was profitable after costs in both halves of the development period. Before costs most were profitable, but trading daily
+costs 9 to 27% a year, and 2022-2023 was much weaker than 2020-2021. Kept in `results/trials_round1.csv`.
+
+The plan had a flaw: it judged each signal alone at daily rebalancing, where costs swamp any slow signal. Cost assumptions stay as they were. Round 2 changes:
+
+1. **Screen before costs.** A family's variant is the one with the best Sharpe before fees and slippage (funding included); it must be positive in both halves.
+2. **Trade slowly.** The position held is the average of the last k daily targets (overlapping portfolios, as in Jegadeesh and Titman 1993), k = 7, 14, 28.
+   This cuts turnover and does not depend on the weekday of rebalancing.
+3. **Selection is after costs**, over equal weight, ridge and gradient boosting (9 trials), from 2021-07-01, with the same 0.2 hurdle for ML.
+4. The winner is locked and tested whatever its development Sharpe is. There is no round 3.
+
+All 23 trials (14 + 9) count in the deflated Sharpe ratio. The equal-weight screen uses the whole development period, so its development result is
+in-sample; only the test period is a fair measure.

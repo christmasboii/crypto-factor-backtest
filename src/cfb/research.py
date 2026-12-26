@@ -39,10 +39,11 @@ def compute_signals(p: Panel, mask: pd.DataFrame) -> dict[str, pd.DataFrame]:
     return out
 
 
-def backtest(score: pd.DataFrame, p: Panel, mask: pd.DataFrame, start: str, end: str, rebalance: int = 1,
+def backtest(score: pd.DataFrame, p: Panel, mask: pd.DataFrame, start: str, end: str, hold: int = 1,
              costs: Costs | None = None, capital: float = CAPITAL, **portfolio) -> Result:
-    """The first position is decided at the close before `start`, so the first return is on `start`."""
-    targets = build_targets(score, mask, p, rebalance_every=rebalance, **portfolio)
+    """The first position is decided at the close before `start`, so the first return is on `start`.
+    The position is the average of the last `hold` daily targets."""
+    targets = build_targets(score, mask, p, **portfolio).rolling(hold, min_periods=1).mean()
     first = pd.Timestamp(start) - pd.Timedelta(days=1)
     return run(targets.loc[first:end], p, costs or Costs(half_spread_bps=half_spread(p)), capital=capital)
 
@@ -74,23 +75,25 @@ def develop(root: str = "data", out: str = "results") -> None:
         res = backtest(sg.rank_normalise(s, mask), p, mask, DEV_START, DEV_END)
         d = daily(res, DEV_START)
         ic = stats.information_coefficient(s, p, mask, 1).loc[DEV_START:]
-        rows.append({"stage": "single", "name": name, "rebalance": 1, **describe(res, DEV_START),
-                     "sharpe_half1": stats.sharpe(d.ret[d.index < DEV_MID]), "sharpe_half2": stats.sharpe(d.ret[DEV_MID:]), "ic_1d": ic.mean()})
+        before = d.price + d.funding
+        rows.append({"stage": "single", "name": name, "hold": 1, **describe(res, DEV_START),
+                     "gross_sharpe_half1": stats.sharpe(before[d.index < DEV_MID]),
+                     "gross_sharpe_half2": stats.sharpe(before[DEV_MID:]), "ic_1d": ic.mean()})
         curves[name] = d.ret
 
     best = {}
     for r in rows:
         f = family(r["name"])
-        if f not in best or r["sharpe"] > best[f]["sharpe"]:
+        if f not in best or r["gross_sharpe"] > best[f]["gross_sharpe"]:
             best[f] = r
-    chosen = [r["name"] for r in best.values() if min(r["sharpe_half1"], r["sharpe_half2"]) > 0]
+    chosen = [r["name"] for r in best.values() if min(r["gross_sharpe_half1"], r["gross_sharpe_half2"]) > 0]
 
     if chosen:
         for kind in ("equal", "ridge", "gbm"):
             score = score_for(kind, chosen, sigs, p, mask)
-            for k in (1, 3, 7):
-                res = backtest(score, p, mask, ML_START, DEV_END, rebalance=k)
-                rows.append({"stage": "combined", "name": kind, "rebalance": k, **describe(res, ML_START)})
+            for k in (7, 14, 28):
+                res = backtest(score, p, mask, ML_START, DEV_END, hold=k)
+                rows.append({"stage": "combined", "name": kind, "hold": k, **describe(res, ML_START)})
                 curves[f"{kind}_{k}"] = daily(res, ML_START).ret
 
     trials = pd.DataFrame(rows)
@@ -103,6 +106,6 @@ def develop(root: str = "data", out: str = "results") -> None:
         win = eq.loc[eq.sharpe.idxmax()]
         if ml.sharpe.max() >= win.sharpe + 0.2:
             win = ml.loc[ml.sharpe.idxmax()]
-        cfg = {"model": win["name"], "rebalance": int(win.rebalance), "signals": chosen}
+        cfg = {"model": win["name"], "hold": int(win.hold), "signals": chosen}
         Path("config.json").write_text(json.dumps(cfg, indent=2) + "\n")
         print(cfg)
