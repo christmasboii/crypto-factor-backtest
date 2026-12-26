@@ -24,7 +24,7 @@ COLUMNS = ["nav", "ret", "price", "funding", "fees", "slippage", "turnover", "gr
 class Costs:
     """Cost per dollar traded = fee + half spread + impact_coef * daily vol * sqrt(trade value / median daily volume)."""
 
-    fee_bps: float = 5.0
+    fee_bps: pd.Series | float = 5.0  # a series holds one fee per symbol
     half_spread_bps: pd.DataFrame | float = 2.0  # a frame is days x symbols; row d-1 is used on day d
     impact_coef: float = 1.0
 
@@ -80,7 +80,10 @@ def run(targets: pd.DataFrame, panel: Panel, costs: Costs = Costs(), capital: fl
     last_row = np.where(traded.any(0), len(traded) - 1 - traded[::-1].argmax(0), -1)
 
     spread, vol, adv = liquidity(panel, costs.half_spread_bps)
-    fee_rate = costs.fee_bps * 1e-4
+    fee = costs.fee_bps.reindex(symbols) if isinstance(costs.fee_bps, pd.Series) else pd.Series(costs.fee_bps, index=symbols, dtype=float)
+    if fee.isna().any():
+        raise ValueError("fee_bps has no value for some symbols")
+    fee_rate = fee.to_numpy(float) * 1e-4
     known = np.isfinite(spread)
     if costs.impact_coef:
         known &= np.isfinite(vol) & np.isfinite(adv)
@@ -118,7 +121,7 @@ def run(targets: pd.DataFrame, panel: Panel, costs: Costs = Costs(), capital: fl
         size = np.abs(value)
         price = units @ (fill - prior) + new @ (end - fill)
         paid = (0.5 * (units + new) * fill * funding[d])[live].sum()  # longs pay when the rate is positive
-        parts = np.array([price, -paid, fee_rate * size.sum(), slippage(size, d - 1), size.sum()]) / nav
+        parts = np.array([price, -paid, fee_rate @ size, slippage(size, d - 1), size.sum()]) / nav
         ret = parts[0] + parts[1] - parts[2] - parts[3]
         trades[t] = value / nav
         nav *= 1 + ret
@@ -134,7 +137,7 @@ def run(targets: pd.DataFrame, panel: Panel, costs: Costs = Costs(), capital: fl
         daily[t] = nav, ret, *parts, np.abs(positions[t]).sum(), positions[t].sum()
 
     left = np.abs(units * np.nan_to_num(mark[first + n_days - 1]))
-    exit_cost = (fee_rate * left.sum() + slippage(left, first + n_days - 1)) / nav if nav > 0 else 0.0
+    exit_cost = (fee_rate @ left + slippage(left, first + n_days - 1)) / nav if nav > 0 else 0.0
     return Result(
         pd.DataFrame(daily, index=index, columns=COLUMNS),
         pd.DataFrame(positions, index=index, columns=symbols),

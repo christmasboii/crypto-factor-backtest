@@ -1,10 +1,10 @@
-"""Command line: cfb download | develop | robustness | test | diagnose | figures."""
+"""Command line: cfb download | develop | robustness | test | diagnose | figures, and spot | develop2 | test2 for the second round."""
 import argparse
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="cfb", description=__doc__)
-    parser.add_argument("command", choices=["download", "develop", "robustness", "test", "diagnose", "figures"])
+    parser.add_argument("command", choices=["download", "develop", "robustness", "test", "diagnose", "figures", "spot", "develop2", "test2"])
     parser.add_argument("--data", default="data", help="folder for the downloaded archive")
     a = parser.parse_args()
     if a.command == "download":
@@ -24,6 +24,14 @@ def main() -> None:
     elif a.command == "diagnose":
         from .diagnose import diagnose
         diagnose(a.data)
+    elif a.command == "spot":
+        from .data import load_panel
+        from .spot import build_spot, download_spot
+        print(download_spot(list(load_panel(a.data).close.columns), a.data))
+        build_spot(a.data)
+    elif a.command in ("develop2", "test2"):
+        from . import research2
+        research2.develop(a.data) if a.command == "develop2" else research2.evaluate(a.data)
     else:
         from .figures import draw
         draw()

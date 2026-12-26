@@ -159,3 +159,10 @@ shocks; the other loses small amounts often and gains in large moves. Trend is n
 paper nor my rules could have used is **April 2025 to November 2026**; it is reported separately. With the first strategy, four things
 are now tested on the same calendar period (first strategy, carry, trend, mix), so p-values are also shown after a Holm correction for four tests.
 Every result is reported, whichever way it goes. There is no fourth strategy.
+
+## Changed after the development run, before the test
+
+- **Interest on idle cash.** The first version charged the bill rate on all capital while paying nothing on idle cash, so a strategy that rightly stayed out of the
+  market in 2022 looked like it lost. Idle cash is now held in bills, and only capital in use is charged: spot in full, plus margin of half the contracts' size. The
+  strict version is still reported as `sharpe_idle_cash_unpaid`.
+- **Development warnings, noted before the test:** the carry profit comes from 2020 and 2021, and disappears if all costs double; the chosen setting (14 days, 20%) sits at the edge of the grid.
