@@ -140,3 +140,22 @@ earned less in 2024 to 2026 than before, and the average size of funding in that
   half as good, take the best average over neighbours instead.
 - **Before locking**, this time: results by year, without the best coin, double costs, one more day of delay, top 30 and top 100.
 - Then the test, 2024-01-01 to 2026-11-30, is run once. Success: a 95% bootstrap interval for the return above bills that excludes zero.
+
+# Third strategy: published trend rule, and the mix (written before any carry or trend result was computed)
+
+I searched YouTube, papers and blogs for strategies with evidence. Large public backtest sweeps agree that almost nothing survives, and that
+trend following is the most common exception ([1](https://www.youtube.com/watch?v=tIvfmm1oETw), [2](https://www.youtube.com/watch?v=6B3ibD1T0KQ)). The most careful version is Zarattini, Pagani and Barbon,
+["Catching Crypto Trends"](https://concretumgroup.com/catching-crypto-trends-a-tactical-approach-for-bitcoin-and-altcoins/) (2025). I use their rule as published, with **nothing tuned**:
+
+- For each lookback of 5, 10, 20, 30, 60, 90, 150, 250 and 360 days: buy when the close is the highest close of the lookback; exit when it falls below a trailing stop, which is the
+  highest value so far of the midpoint between the highest and lowest close of the lookback. Long only.
+- Each position targets 25% annual volatility from 90-day returns, with leverage of at most 2. Average over the nine lookbacks.
+- Universe: the 20 perpetuals with the highest trailing volume and a year of history (all available history in 2020), 1/20 of capital each. Same engine, delay, fees, spread, impact and funding as before. Trades below 20% of a position are skipped.
+
+**Mix (the headline):** half of capital in carry, half in trend, rebalanced daily to targets. One earns steady income and loses in rare
+shocks; the other loses small amounts often and gains in large moves. Trend is not market neutral, so its exposure to Bitcoin is reported.
+
+**How clean is the test?** The trend paper's data ends in March 2025 and the videos cover up to 2026, so they already suggest trend worked for part of 2024 to 2026. The only period that neither the
+paper nor my rules could have used is **April 2025 to November 2026**; it is reported separately. With the first strategy, four things
+are now tested on the same calendar period (first strategy, carry, trend, mix), so p-values are also shown after a Holm correction for four tests.
+Every result is reported, whichever way it goes. There is no fourth strategy.
