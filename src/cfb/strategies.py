@@ -8,7 +8,7 @@ import pandas as pd
 
 from .data import FIELDS, Panel, universe
 from .engine import Costs
-from .spot import spot_name
+from .spot import KEEP_PREFIX, spot_name
 from .spreads import half_spread
 
 SPOT = "spot:"  # prefix of spot columns in the joint panel
@@ -18,7 +18,7 @@ MAX_BASIS = 0.05  # a wider gap between contract and spot price means they are n
 
 
 def multiplier(contract: str) -> int:
-    m = re.match(r"1(000)+(?=[A-Z])", contract)
+    m = None if contract.split("@")[0] in KEEP_PREFIX else re.match(r"1(000)+(?=[A-Z])", contract)
     return int(m.group()) if m else 1
 
 

@@ -166,3 +166,8 @@ Every result is reported, whichever way it goes. There is no fourth strategy.
   market in 2022 looked like it lost. Idle cash is now held in bills, and only capital in use is charged: spot in full, plus margin of half the contracts' size. The
   strict version is still reported as `sharpe_idle_cash_unpaid`.
 - **Development warnings, noted before the test:** the carry profit comes from 2020 and 2021, and disappears if all costs double; the chosen setting (14 days, 20%) sits at the edge of the grid.
+- **An independent audit before the test found three reporting errors, now fixed:** "without the best coin" dropped only one side of coins whose contract is quoted in
+  thousands; intervals failed when a resample held only idle days; and p-values used the Sharpe ratio although success was defined on the return. It found no error in the strategies or the accounting.
+  Three coins sold in thousands on spot too (SATS, CAT, CHEEMS) were missing and were added.
+- **Known limits, accepted:** a pair is dropped when contract and spot price differ by over 5% (not the same coin). Drift within the 20% band can take capital in use above 100%, and forced liquidation is not
+  modelled. The deflated Sharpe ratio of carry in development is about 0.02, far below 0.95: the grid gives no statistical comfort.

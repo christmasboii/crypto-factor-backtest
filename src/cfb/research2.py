@@ -11,7 +11,7 @@ from . import stats
 from .data import Panel, load_panel
 from .engine import Costs, Result, run
 from .research import DEV_END, DEV_START, TEST_END, TEST_START
-from .spot import load_spot
+from .spot import load_spot, spot_name
 from .strategies import SPOT, carry_targets, joint_costs, joint_panel, trend_targets
 
 GRID = [(lookback, t) for lookback in (3, 7, 14) for t in (0.05, 0.10, 0.20)]
@@ -29,7 +29,7 @@ def used_capital(res: Result) -> pd.Series:
     """Share of capital tied up overnight: spot in full, and margin of half the size of the contracts."""
     is_spot = res.positions.columns.str.startswith(SPOT)
     size = res.positions.abs().shift(1).fillna(0.0)
-    return (size.loc[:, is_spot].sum(axis=1) + 0.5 * size.loc[:, ~is_spot].sum(axis=1)).clip(upper=1.0)
+    return (size.loc[:, is_spot].sum(axis=1) + 0.5 * size.loc[:, ~is_spot].sum(axis=1))
 
 
 def excess(res: Result, start: str, end: str | None = None) -> pd.Series:
@@ -67,7 +67,7 @@ def describe(res: Result, start: str, end: str | None = None) -> dict:
 
 def pick(trials: pd.DataFrame) -> pd.Series:
     """Best Sharpe on the grid, unless a neighbour is less than half as good: then the best average over neighbours."""
-    g = trials.pivot(index="lookback", columns="threshold", values="sharpe_above_bills").to_numpy()
+    g = trials.pivot(index="lookback", columns="threshold", values="sharpe_above_bills").fillna(-np.inf).to_numpy()  # never traded: never picked
 
     def near(i: int, j: int) -> list[float]:
         return [g[a, b] for a, b in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)) if 0 <= a < g.shape[0] and 0 <= b < g.shape[1]]
@@ -80,16 +80,21 @@ def pick(trials: pd.DataFrame) -> pd.Series:
     return trials[(trials.lookback == lookbacks[i]) & (trials.threshold == thresholds[j])].iloc[0]
 
 
+def coin_of(column: str) -> str:
+    """The same name for a coin's spot pair and its contract (1000SHIBUSDT and spot:SHIBUSDT)."""
+    return column.removeprefix(SPOT).split("@")[0] if column.startswith(SPOT) else spot_name(column)
+
+
 def best_coin(res: Result, m: Market, start: str) -> str:
     """The coin with the largest price and funding profit, spot and contract together."""
     held = res.positions.shift(1).fillna(0.0)
     r = (m.panel.close.ffill().pct_change(fill_method=None) - m.panel.funding.fillna(0.0)).reindex_like(held).fillna(0.0)
     pnl = (held * r).loc[start:].sum()
-    return pnl.groupby(lambda c: c.replace(SPOT, "").split("@")[0]).sum().idxmax()
+    return pnl.groupby(coin_of).sum().idxmax()
 
 
 def without(targets: pd.DataFrame, coin: str) -> pd.DataFrame:
-    drop = [c for c in targets if c.replace(SPOT, "").split("@")[0] == coin]
+    drop = [c for c in targets if coin_of(c) == coin]
     return targets.assign(**{c: 0.0 for c in drop})
 
 
@@ -155,9 +160,12 @@ def evaluate(root: str = "data", out: str = "results") -> dict:
         report["portfolios"][k] = describe(r, TEST_START) | {
             "sharpe_interval": stats.block_bootstrap(x), "excess_interval": stats.block_bootstrap(x, lambda v: v.mean() * 365),
             "alpha_to_btc": stats.newey_west_alpha(x, btc), "by_year": by_year(r, TEST_START),
-            "from_april_2025": describe(r, UNSEEN_START) | {"sharpe_interval": stats.block_bootstrap(late)}}
-    first = json.loads(Path(f"{out}/test.json").read_text())["sharpe_interval"][3]
-    raw = {"first strategy": first} | {k: v["sharpe_interval"][3] for k, v in report["portfolios"].items()}
+            "from_april_2025": describe(r, UNSEEN_START) | {"sharpe_interval": stats.block_bootstrap(late),
+                                                          "excess_interval": stats.block_bootstrap(late, lambda v: v.mean() * 365)}}
+    first = json.loads(Path(f"{out}/test.json").read_text())["mean_return_interval"]
+    means = {"first strategy": first} | {k: v["excess_interval"] for k, v in report["portfolios"].items()}
+    raw = {k: v[3] for k, v in means.items()}  # two-sided, on the mean return: read together with its sign
+    report["shown_to_work"] = {k: v[1] > 0 for k, v in means.items()}
     report |= {"p_values": raw, "p_values_holm": holm(raw), "btc": stats.summary(btc), "variants": runs}
     path.write_text(json.dumps(report, indent=1, default=float) + "\n")
     pd.DataFrame({k: r.daily.loc[TEST_START:].ret for k, r in base.items()}).round(7).to_csv(f"{out}/test2_returns.csv")

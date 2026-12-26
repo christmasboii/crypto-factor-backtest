@@ -77,6 +77,8 @@ def _bootstrap(length: int, value: Callable[[np.ndarray], float], block: float, 
         start_day = np.maximum.accumulate(np.where(new, days, 0))
         draws[i] = value((rng.integers(length, size=length)[start_day] + days - start_day) % length)
     estimate = value(days)
+    if np.isfinite(estimate):
+        draws[np.isnan(draws)] = 0.0  # a resample made only of idle days has no return and no Sharpe ratio
     low, high = np.quantile(draws, [(1 - level) / 2, (1 + level) / 2])
     p = (1 + (np.abs(draws - estimate) >= abs(estimate)).sum()) / (n + 1) if np.isfinite(draws).all() else np.nan
     return Interval(float(estimate), float(low), float(high), float(p))

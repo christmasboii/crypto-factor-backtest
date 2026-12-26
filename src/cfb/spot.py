@@ -12,11 +12,14 @@ from .data import FIELDS, Panel, _write_atomic, clean_klines, split_relisted, to
 
 MONTHLY, DAILY = "data/spot/monthly/klines/{sym}/1d/", "data/spot/daily/klines/{sym}/1d/"
 RENAMED = {"LUNA2USDT": "LUNAUSDT", "RAYSOLUSDT": "RAYUSDT", "DODOXUSDT": "DODOUSDT"}  # contract name -> spot name
+KEEP_PREFIX = {"1000SATSUSDT", "1000CATUSDT", "1000CHEEMSUSDT"}  # sold in thousands on spot too
 
 
 def spot_name(contract: str) -> str:
     """1000SHIBUSDT -> SHIBUSDT. The multiplier does not matter, because positions are sized in dollars."""
     base = contract.split("@")[0]
+    if base in KEEP_PREFIX:
+        return base
     return RENAMED.get(base) or re.sub(r"^1(000)+(?=[A-Z])", "", base)
 
 
