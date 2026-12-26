@@ -1,0 +1,240 @@
+{
+ "first_day": "2020-01-01",
+ "last_day": "2026-11-30",
+ "symbols": 935,
+ "contracts_after_splitting_relisted": 950,
+ "crypto_contracts": 695,
+ "crypto_contracts_that_stopped_trading": 177,
+ "excluded_contracts": {
+  "stock": 187,
+  "ETF, leveraged fund or preferred share": 48,
+  "metal or gold token": 7,
+  "pre-IPO company": 4,
+  "index contract": 4,
+  "energy commodity": 3,
+  "currency pair": 1,
+  "stablecoin": 1
+ },
+ "crypto_traded_by_year_end": {
+  "2020": 79,
+  "2021": 134,
+  "2022": 142,
+  "2023": 238,
+  "2024": 337,
+  "2025": 535,
+  "2026": 518
+ },
+ "contract_days": 652872,
+ "missing_days_inside_a_contract": 0,
+ "days_filled_from_daily_files": 409,
+ "relisted": {
+  "AERGOUSDT@2": {
+   "previous_end": "2025-03-27",
+   "start": "2025-04-16",
+   "previous_close": 0.0667,
+   "first_open": 0.328,
+   "excluded": null
+  },
+  "AIAUSDT@2": {
+   "previous_end": "2025-12-11",
+   "start": "2026-01-20",
+   "previous_close": 0.1736,
+   "first_open": 0.1992,
+   "excluded": null
+  },
+  "ANTUSDT@2": {
+   "previous_end": "2024-04-01",
+   "start": "2026-11-17",
+   "previous_close": 8.915,
+   "first_open": 97.0,
+   "excluded": "stock"
+  },
+  "BNXUSDT@2": {
+   "previous_end": "2023-02-11",
+   "start": "2023-02-22",
+   "previous_close": 119.93,
+   "first_open": 1.411,
+   "excluded": null
+  },
+  "CTKUSDT@2": {
+   "previous_end": "2024-04-01",
+   "start": "2025-04-30",
+   "previous_close": 1.0106,
+   "first_open": 0.5149,
+   "excluded": null
+  },
+  "CVCUSDT@2": {
+   "previous_end": "2022-11-29",
+   "start": "2025-05-16",
+   "previous_close": 0.10201,
+   "first_open": 0.12941,
+   "excluded": null
+  },
+  "CVXUSDT@2": {
+   "previous_end": "2024-05-14",
+   "start": "2025-07-23",
+   "previous_close": 2.374,
+   "first_open": 5.104,
+   "excluded": null
+  },
+  "ICPUSDT@2": {
+   "previous_end": "2022-06-10",
+   "start": "2022-09-27",
+   "previous_close": 6.44,
+   "first_open": 6.61,
+   "excluded": null
+  },
+  "LITUSDT@2": {
+   "previous_end": "2025-01-31",
+   "start": "2025-12-23",
+   "previous_close": 0.592,
+   "first_open": 3.734,
+   "excluded": null
+  },
+  "MAVIAUSDT@2": {
+   "previous_end": "2024-12-16",
+   "start": "2025-03-26",
+   "previous_close": 1.4929,
+   "first_open": 0.4179,
+   "excluded": null
+  },
+  "MDTUSDT@2": {
+   "previous_end": "2024-05-16",
+   "start": "2026-10-21",
+   "previous_close": 0.06331,
+   "first_open": 95.3,
+   "excluded": "stock"
+  },
+  "NUUSDT@2": {
+   "previous_end": "2022-02-15",
+   "start": "2026-11-12",
+   "previous_close": 0.5265,
+   "first_open": 12.4,
+   "excluded": "stock"
+  },
+  "PUMPUSDT@2": {
+   "previous_end": "2025-06-13",
+   "start": "2025-07-10",
+   "previous_close": 0.0471,
+   "first_open": 0.00595,
+   "excluded": null
+  },
+  "SLPUSDT@2": {
+   "previous_end": "2024-05-15",
+   "start": "2025-07-23",
+   "previous_close": 0.003515,
+   "first_open": 0.002565,
+   "excluded": null
+  },
+  "TLMUSDT@2": {
+   "previous_end": "2022-06-09",
+   "start": "2023-03-30",
+   "previous_close": 0.0347,
+   "first_open": 0.02073,
+   "excluded": null
+  }
+ },
+ "frozen_bars_removed": 65181,
+ "duplicate_rows": 0,
+ "vwap_outside_range_repaired": {
+  "AAVEUSDT": [
+   "2023-09-21",
+   "2023-11-14"
+  ],
+  "ANTUSDT": [
+   "2023-09-21",
+   "2023-11-30"
+  ],
+  "ARBUSDT": [
+   "2023-09-19"
+  ],
+  "BLUEBIRDUSDT": [
+   "2023-11-30"
+  ],
+  "BNXUSDT": [
+   "2023-11-30"
+  ],
+  "COMBOUSDT": [
+   "2023-09-20"
+  ],
+  "CRVUSDT": [
+   "2023-09-21",
+   "2023-11-30"
+  ],
+  "DYDXUSDT": [
+   "2023-09-20",
+   "2023-11-30"
+  ],
+  "EGLDUSDT": [
+   "2023-09-19"
+  ],
+  "FILUSDT": [
+   "2023-09-20"
+  ],
+  "GTCUSDT": [
+   "2023-11-30"
+  ],
+  "INJUSDT": [
+   "2023-09-20"
+  ],
+  "IOTAUSDT": [
+   "2023-09-21"
+  ],
+  "LITUSDT": [
+   "2023-09-20"
+  ],
+  "LPTUSDT": [
+   "2023-09-21"
+  ],
+  "MAGICUSDT": [
+   "2023-11-14",
+   "2023-11-30"
+  ],
+  "NMRUSDT": [
+   "2023-09-21"
+  ],
+  "QNTUSDT": [
+   "2023-09-20"
+  ],
+  "THETAUSDT": [
+   "2023-09-19"
+  ]
+ },
+ "vwap_outside_range_left": 0,
+ "traded_days_without_funding": {
+  "AERGOUSDT": 24,
+  "ANCUSDT": 1,
+  "BNXUSDT": 305,
+  "ICPUSDT": 396,
+  "JUPUSDT": 1,
+  "KEEPUSDT": 1,
+  "NUUSDT": 1,
+  "QTUMUSDT": 9,
+  "TLMUSDT": 329
+ },
+ "overnight_open_jumps_above_5pct": 1,
+ "crypto_daily_moves_above_factor_5": {
+  "LUNAUSDT 2022-05-11": -2.78,
+  "LUNAUSDT 2022-05-12": -4.91,
+  "UNFIUSDT 2022-06-07": 1.7,
+  "VIDTUSDT 2025-04-12": -1.73,
+  "OMUSDT 2025-04-13": -1.83,
+  "ALPACAUSDT 2025-04-30": 1.82,
+  "ZKJUSDT 2025-06-15": -1.82,
+  "HIFIUSDT 2025-09-12": 1.69,
+  "COAIUSDT 2025-10-06": 1.83,
+  "BLESSUSDT 2025-10-15": 1.84,
+  "BULLAUSDT 2026-02-01": -2.66,
+  "POWERUSDT 2026-03-03": -2.3,
+  "ARIAUSDT 2026-04-14": -1.9,
+  "RAVEUSDT 2026-04-18": -2.01,
+  "TRADOORUSDT 2026-04-24": -2.28,
+  "ESPORTSUSDT 2026-05-25": -2.57,
+  "HUSDT 2026-06-08": -2.25,
+  "NFPUSDT 2026-07-01": 1.67,
+  "TAIKOUSDT 2026-07-01": 1.78,
+  "TACUSDT 2026-07-07": -1.97,
+  "DEXEUSDT 2026-07-21": -1.81,
+  "AINUSDT 2026-09-16": -2.0
+ }
+}

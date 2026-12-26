@@ -73,3 +73,17 @@ hour), so day D holds the stamps at D 08:00, D 16:00 and D+1 00:00.
 Style: short, plain, typed NumPy/pandas. No frameworks. Each module well under 300 lines. Comments only for the non-obvious.
 Tests use synthetic data, plant errors to check that they are caught, and include a look-ahead test: changing rows > D must not
 change signals, targets or P&L up to D.
+
+## Development plan (written before any strategy was evaluated)
+
+Portfolio settings are fixed and not searched: top 50 contracts, 10% volatility target, 10% cap at gross 1, dollar and beta neutral, capital of
+1 million USDT, 5 bps taker fee (Binance's standard rate), the measured spread rule, impact coefficient 1.
+
+1. **Single signals, daily rebalancing (14 trials).** Momentum 7, 14, 28, 56; residual momentum 14, 28; reversal 1, 3; carry 3, 7, 14;
+   low volatility 30, 60; volume trend 5/30.
+2. **Selection.** From each family take the variant with the best net Sharpe. The family enters the combination only if that variant has a positive net
+   Sharpe in both halves (Jul 2020 to Dec 2021, Jan 2022 to Dec 2023).
+3. **Combination (9 trials).** Equal weight, ridge and gradient boosting (the ML models see all 14 signals), each rebalanced every 1, 3 and 7 days, compared from
+   2021-07-01 because the ML models need a year of training. The best net Sharpe wins, but an ML model must beat the best equal-weight version
+   by at least 0.2 to be chosen.
+4. Commit `config.json`, then run the test period once.
