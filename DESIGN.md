@@ -111,3 +111,32 @@ in-sample; only the test period is a fair measure.
 - **Also reported, not selected from:** equal weight and ridge at the same holding period; each calendar year; long and short legs; exposure to Bitcoin
   and to the equal-weight market (Newey-West alpha); before-cost result; costs with double the spread, double and half the impact, and maker fees;
   capital from 100 thousand to 50 million; one extra day of delay; portfolios of 30 and 100 contracts.
+
+# Second strategy: funding carry, hedged with spot
+
+## Why a second strategy, and what was already known
+
+The first strategy lost money on its test and stays reported as it is. This one is a different idea, not a repair: hold a coin in the spot market, short
+the same amount of its perpetual future, and collect the funding that leveraged buyers pay. The coin's price cancels out. The reason for a profit is
+known in advance: traders pay for leverage and few people can take the other side (Schmeling, Schrimpf and Todorov, "Crypto carry", BIS Working Paper 1087).
+
+**This test is less clean than the first.** The calendar period is the same. Before writing this I had seen that ranking coins by funding
+earned less in 2024 to 2026 than before, and the average size of funding in that period. I had not seen any spot-hedged result, spot price or spot-futures return.
+
+## Rules fixed in advance
+
+- **Pairs:** contracts whose coin also trades against USDT on Binance spot; names with a multiplier (1000SHIB) are matched to the coin. Both sides need 90 days of history.
+  Universe: top 50 perpetuals by volume, as before, then only those with a spot market of at least 1 million USDT median daily volume.
+- **Capital:** at most two thirds of NAV in spot and the same amount short in perpetuals, leaving one third as margin. At most 10% of NAV per coin per side. Unused cash earns nothing.
+- **Signal:** mean funding over the last L days, as an annual rate. Enter above T, leave below T/2, or when a coin leaves the universe. Equal amount per coin:
+  two thirds of NAV divided by the number held, capped at 10%.
+- **Trading:** next day's VWAP on both sides. A trade is skipped if it changes a position by less than 20%; both sides use the same rule and the same units, so the hedge holds.
+- **Costs:** 5 bps fee on perpetuals and 10 bps on spot, the spread rule on both with spot charged double, impact on each side's own volume, actual funding. Capital of 1 million USDT.
+- **Benchmark:** the result must beat 3-month US Treasury bills, because the capital is tied up. Sharpe ratios are on returns above bills.
+
+## Choice and test
+
+- Development 2020-07-01 to 2023-12-31. Trials: L in 3, 7, 14 days and T in 5%, 10%, 20% a year (9 trials). Best Sharpe after costs wins, but if a neighbour on the grid is less than
+  half as good, take the best average over neighbours instead.
+- **Before locking**, this time: results by year, without the best coin, double costs, one more day of delay, top 30 and top 100.
+- Then the test, 2024-01-01 to 2026-11-30, is run once. Success: a 95% bootstrap interval for the return above bills that excludes zero.
