@@ -43,6 +43,27 @@ def equity(results: Path, out: Path) -> None:
     plt.close(fig)
 
 
+def second_round(results: Path, out: Path) -> None:
+    dev, test = (pd.read_csv(results / f, index_col=0, parse_dates=True) for f in ("dev2_returns.csv", "test2_returns.csv"))
+    nav = (1 + pd.concat([dev, test])).cumprod() - 1
+    fig, ax = plt.subplots(figsize=(9.5, 4.6))
+    for c, (label, color, w) in {"trend": ("Trend", AQUA, 1.4), "carry": ("Funding carry", ORANGE, 1.4), "mix": ("Half and half", BLUE, 2.2)}.items():
+        ax.plot(nav.index, nav[c], color=color, lw=w, label=label)
+    split, top = test.index[0], nav.max().max() * 1.15
+    ax.axvline(split, color=MUTED, lw=1, ls=(0, (4, 3)))
+    ax.set_ylim(top=top)
+    ax.text(split - pd.Timedelta(days=20), top, "Development", ha="right", va="top", color=MUTED)
+    ax.text(split + pd.Timedelta(days=20), top, "Test: run once", ha="left", va="top", color=MUTED)
+    ax.axhline(0, color=MUTED, lw=0.8)
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(axis="y", color=GRID, lw=0.8)
+    ax.set_title("Second round: return after costs, without interest on idle cash", pad=12)
+    ax.legend(frameon=False, loc="lower right", reverse=True)
+    fig.tight_layout()
+    fig.savefig(out / "second_round.png")
+    plt.close(fig)
+
+
 def signals(results: Path, out: Path) -> None:
     d = json.loads((results / "diagnosis.json").read_text())
     t = pd.DataFrame({k: {s: v["sharpe_before_costs"] for s, v in d[k]["signals"].items()} for k in ("development", "test")})
@@ -76,3 +97,4 @@ def draw(results: str = "results", out: str = "figures") -> None:
     Path(out).mkdir(exist_ok=True)
     equity(Path(results), Path(out))
     signals(Path(results), Path(out))
+    second_round(Path(results), Path(out))

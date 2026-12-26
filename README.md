@@ -1,20 +1,31 @@
-# Crypto factor backtest: a market-neutral strategy that did not survive its test
+# Crypto strategy backtests: four that looked good, none that survived
 
-Buys and shorts the 50 most traded crypto perpetual futures using 14 signals and a machine-learning model, with fees, slippage and
-funding charged on every trade. All choices were made on data up to 2023. The strategy was then locked and run **once** on 2024 to 2026.
+Tests four trading strategies on crypto futures, with fees, slippage and funding charged on every trade. Each was designed on data up to 2023, locked,
+and then run **once** on January 2024 to November 2026. All four made money in development. None is shown to work in the test.
 
-| After all costs | Development, Jul 2021 to Dec 2023 | Test, Jan 2024 to Nov 2026 |
+| Strategy, after costs | Return a year, development | Return a year, test | Sharpe ratio, development | Sharpe ratio, test |
+|---|---|---|---|---|
+| 1. Machine learning on 14 signals, long and short | 12.9% | **-4.7%** | 1.72 | **-0.67** |
+| 2. Funding carry, hedged with spot | 6.8% | **-1.5%** | 3.82 | **-1.84** |
+| 3. Trend following, a published rule with nothing tuned | 7.1% | **-0.1%** | 0.89 | **0.00** |
+| 4. Half carry, half trend | 7.6% | **-0.4%** | 1.73 | **-0.21** |
+
+Development is Jul 2021 to Dec 2023 for the first strategy and Jul 2020 to Dec 2023 for the others. Returns leave out interest on idle cash. For strategies 2 to 4 the Sharpe ratio
+is on the return above US Treasury bills, charged on the capital in use.
+
+**What the project shows:** a good backtest is easy to produce and says little. These tests were strict enough to reveal that before any money was at risk.
+
+# First strategy: machine learning on 14 signals
+
+![Return after costs](figures/equity.png)
+
+| | Development | Test |
 |---|---|---|
-| Sharpe ratio | 1.72 | **-0.67** |
-| 95% interval | 0.39 to 3.00 | -1.86 to 0.63 |
-| Return a year | 12.9% | **-4.7%** |
+| 95% interval of the Sharpe ratio | 0.39 to 3.00 | -1.86 to 0.63 |
 | Volatility a year | 7.2% | 6.8% |
 | Worst fall from a peak | -6.1% | -15.0% |
 
-**Conclusion: this strategy is not shown to work.** The good development result may have come from picking the best of 23 versions, from a market
-that changed, or both; this data cannot separate them. What the project shows is a test strict enough to reveal the problem before any money was at risk.
-
-![Return after costs](figures/equity.png)
+The good development result may have come from picking the best of 23 versions, from a market that changed, or both; this data cannot separate them.
 
 ## How the test was kept honest
 
@@ -34,7 +45,7 @@ that changed, or both; this data cannot separate them. What the project shows is
 4. **Costs:** 5 bps [fee](https://www.binance.com/en/support/faq/360033544231), half the bid-ask spread, price impact that grows with the square root of
    order size, and the funding actually paid. The spread rule is fitted to [40 measured contract-days](results/spread_sample.csv).
 
-## Why it failed
+## Why the first strategy failed
 
 This section was written after the test. It explains the result and was not used to change the strategy.
 
@@ -78,6 +89,34 @@ The training-start test uses February 2022 to December 2023. All of these are in
 By year the Sharpe was -1.72, 0.35 and -0.52. The 30-coin result is not evidence of a working strategy: it is one of 12 variants, and in
 development it was worse than the 50-coin version. Market exposure was close to zero (beta to Bitcoin 0.02).
 
+# Second round: carry, trend and a mix
+
+After the first strategy failed I looked for ideas with evidence from elsewhere, and wrote the plan before computing any result.
+
+- **Funding carry.** Hold a coin and short the same amount of its perpetual future. The price moves cancel, and the short side collects the funding that leveraged buyers
+  pay. [Research from the BIS](https://www.bis.org/publ/work1087.htm) documents the size of this gap. Two settings were chosen from a grid of nine.
+- **Trend following.** The rule from ["Catching Crypto Trends"](https://concretumgroup.com/catching-crypto-trends-a-tactical-approach-for-bitcoin-and-altcoins/) (2025): buy at new highs over nine
+  horizons from 5 to 360 days, and leave at a trailing stop. Used as published, on the 20 most traded contracts.
+
+![Second round](figures/second_round.png)
+
+| Test, Jan 2024 to Nov 2026 | Carry | Trend | Mix |
+|---|---|---|---|
+| Return above bills a year, 95% interval | -4.6% to -0.1% | -7.9% to 8.8% | -5.0% to 3.9% |
+| Worst fall from a peak | -7.9% | -12.1% | -8.1% |
+| Return a year since April 2025, after the trend paper's data ends | -2.4% | -1.0% | -1.4% |
+
+**What happened, looking back:**
+
+- **Carry:** the profit was already gone before the test. It made 21% in 2021 and lost a little in both 2022 and 2023. In the test, costs (3.4% a year) were larger than the funding collected (2.6%).
+- **Trend:** it made 4.8% in 2024, then lost 3.6% in 2025 and 1.2% in 2026. It fell far less than holding Bitcoin (-12% against -53%), but Bitcoin returned 12.4% a year.
+- **The deflated Sharpe ratio for carry was 0.01 in development.** That warning was written down before the test, and it was right.
+
+**This test is less clean than the first.** It uses the same calendar period, and I had already seen that ranking coins by funding earned less after 2024. After correcting for four strategies
+(Holm), no result differs from zero: the smallest p-value is 0.15, and it belongs to a loss.
+
+# Code and data
+
 ## Run it
 
 ```bash
@@ -88,7 +127,11 @@ cfb download            # 47,000 small files from Binance's public archive, chec
 cfb develop             # the choices and trials.csv, on data to 2023
 cfb robustness          # the warning signs above
 cfb test                # refuses to run if results/test.json exists
-cfb diagnose && cfb figures
+cfb diagnose            # why the first strategy changed
+cfb spot                # spot prices for the hedge, about 6 minutes
+cfb develop2            # carry, trend and mix, on data to 2023
+cfb test2               # refuses to run if results/test2.json exists
+cfb figures
 ```
 
 | File | What it does |
@@ -98,7 +141,8 @@ cfb diagnose && cfb figures
 | `portfolio.py` | Neutral, volatility-scaled weights |
 | `engine.py`, `spreads.py` | Daily accounting in units and cash; costs |
 | `stats.py` | Bootstrap intervals, deflated Sharpe, Newey-West |
-| `research.py`, `robustness.py`, `diagnose.py` | Development, the single test, checks, explanation |
+| `research.py`, `robustness.py`, `diagnose.py` | First strategy: development, the single test, checks, explanation |
+| `spot.py`, `strategies.py`, `research2.py` | Spot data; carry and trend rules; second round |
 
 ## Limits
 
@@ -106,8 +150,8 @@ cfb diagnose && cfb figures
 - **Orders are assumed to fill at the day's average price,** which is optimistic on crash days.
 - **Some funding is missing** from the archive mainly for three coins (ICP, TLM and the first BNX), and is counted as zero.
 - **The list of excluded contracts was made by hand** in 2026. It removes stocks, metals and stablecoins that trade on the same exchange.
-- **The volatility target was 10% but about 7% was realised,** because averaging 14 days of targets shrinks positions.
-- **Not modelled:** margin calls, exchange failure, and interest on cash.
+- **The first strategy's volatility target was 10% but about 7% was realised,** because averaging 14 days of targets shrinks positions.
+- **Not modelled:** margin calls, forced liquidation and exchange failure. Carry sometimes used more than its capital, by up to about a quarter.
 - **The test period is now used up.** Any new idea needs data from December 2026 onward.
 
 ## Data and licence
