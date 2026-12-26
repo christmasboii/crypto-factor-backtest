@@ -1,7 +1,7 @@
 # Crypto strategy backtests: four that looked good, none that survived
 
-Tests four trading strategies on crypto futures, with fees, slippage and funding charged on every trade. Each was designed on data up to 2023, locked,
-and then run **once** on January 2024 to November 2026. All four made money in development. None is shown to work in the test.
+Tests four trading strategies on crypto futures, with fees, slippage and funding charged on every trade. Each was fixed before its
+single run on January 2024 to November 2026. The first two were chosen on data up to 2023; the trend rule comes from a 2025 paper whose data overlaps the test until March 2025. All four made money in development. None is shown to work in the test.
 
 | Strategy, after costs | Return a year, development | Return a year, test | Sharpe ratio, development | Sharpe ratio, test |
 |---|---|---|---|---|
@@ -11,7 +11,8 @@ and then run **once** on January 2024 to November 2026. All four made money in d
 | 4. Half carry, half trend | 7.6% | **-0.4%** | 1.73 | **-0.21** |
 
 Development is Jul 2021 to Dec 2023 for the first strategy and Jul 2020 to Dec 2023 for the others. Returns leave out interest on idle cash. For strategies 2 to 4 the Sharpe ratio
-is on the return above US Treasury bills, charged on the capital in use.
+is on the return above US Treasury bills, charged on the capital in use. That charge was changed after seeing development results; under
+the original, stricter rule the test Sharpe ratios are -4.56, -0.58 and -1.28.
 
 **What the project shows:** a good backtest is easy to produce and says little. These tests were strict enough to reveal that before any money was at risk.
 
@@ -108,9 +109,11 @@ After the first strategy failed I looked for ideas with evidence from elsewhere,
 
 **What happened, looking back:**
 
-- **Carry:** the profit was already gone before the test. It made 21% in 2021 and lost a little in both 2022 and 2023. In the test, costs (3.4% a year) were larger than the funding collected (2.6%).
-- **Trend:** it made 4.8% in 2024, then lost 3.6% in 2025 and 1.2% in 2026. It fell far less than holding Bitcoin (-12% against -53%), but Bitcoin returned 12.4% a year.
-- **The deflated Sharpe ratio for carry was 0.01 in development.** That warning was written down before the test, and it was right.
+- **Carry:** most of the profit came from 2020 and 2021, with small losses in 2022 and 2023. It returned 1.5% in 2024, less than Treasury bills,
+  then lost about 3% in both 2025 and 2026. In the test, costs (3.4% a year) were larger than the funding collected (2.6%).
+- **Trend:** it made 4.8% in 2024, then lost 3.6% in 2025 and 1.2% in 2026. Its worst fall was 12% against Bitcoin's 53%, mainly because only
+  9% of capital was invested on average. Bitcoin returned 12.4% a year.
+- **The deflated Sharpe ratio for carry was 0.01 in development.** That warning was written down before the test, and the test agreed with it.
 
 **This test is less clean than the first.** It uses the same calendar period, and I had already seen that ranking coins by funding earned less after 2024. After correcting for four strategies
 (Holm), no result differs from zero: the smallest p-value is 0.15, and it belongs to a loss.
@@ -151,7 +154,7 @@ cfb figures
 - **Some funding is missing** from the archive mainly for three coins (ICP, TLM and the first BNX), and is counted as zero.
 - **The list of excluded contracts was made by hand** in 2026. It removes stocks, metals and stablecoins that trade on the same exchange.
 - **The first strategy's volatility target was 10% but about 7% was realised,** because averaging 14 days of targets shrinks positions.
-- **Not modelled:** margin calls, forced liquidation and exchange failure. Carry sometimes used more than its capital, by up to about a quarter.
+- **Not modelled:** margin calls, forced liquidation and exchange failure. Carry sometimes used more than its capital, because positions drift between trades.
 - **The test period is now used up.** Any new idea needs data from December 2026 onward.
 
 ## Data and licence

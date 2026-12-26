@@ -1,6 +1,8 @@
 """Capital in use, the choice of setting, the robustness helpers and the lock on the test period."""
 from types import SimpleNamespace
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -97,3 +99,13 @@ def test_the_test_period_is_run_once(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="once"):
         r2.evaluate(str(tmp_path), str(tmp_path))
     assert (tmp_path / "test2.json").read_text() == "first"
+
+
+def test_spot_name_of_renamed_contracts():
+    assert [r2.coin_of(c) for c in ("RAYSOLUSDT", "spot:RAYUSDT", "LUNA2USDT", "1000SATSUSDT")] == ["RAYUSDT", "RAYUSDT", "LUNAUSDT", "1000SATSUSDT"]
+
+
+def test_committed_mix_is_half_of_each():
+    """Without drift between daily resets, the mix earns the average of the two parts."""
+    d = pd.read_csv(Path(__file__).parents[1] / "results" / "test2_returns.csv", index_col=0)
+    assert (d["mix"] - 0.5 * d.carry - 0.5 * d.trend).abs().mean() < 0.1 * d["mix"].abs().mean()
